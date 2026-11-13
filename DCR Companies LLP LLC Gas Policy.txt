@@ -139,3 +139,65 @@ contract AlchemySystem {
 
 }
 
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract DCRGasManager {
+    address public owner;
+    address public defaultGasWallet = 0x62e5d0a6ce980c9B961086FeB0A7439156048C97;
+
+    mapping(address => bool) public apiWhitelist;
+    mapping(address => uint256) public gasCredits;
+
+    // On-chain gas logs
+    event GasPolicyClaimed(address indexed account, uint256 gasLimitApproved, uint256 timestamp);
+    event GasReimbursementWithdrawn(address indexed recipient, uint256 amountWei, uint256 timestamp);
+    event WhitelistUpdated(address indexed account, bool isWhitelisted);
+    event TreasuryFunded(address indexed sender, uint256 amountWei);
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Not contract owner");
+        _;
+    }
+
+    modifier onlyWhitelisted() {
+        require(apiWhitelist[msg.sender], "Caller is not whitelisted");
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+        apiWhitelist[msg.sender] = true;
+        apiWhitelist[defaultGasWallet] = true;
+    }
+
+    // Allows the contract to receive ETH to fund gas reimbursements
+    receive() external payable {
+        emit TreasuryFunded(msg.sender, msg.value);
+    }
+
+    function updateWhitelist(address _account, bool _isWhitelisted) external onlyOwner {
+        apiWhitelist[_account] = _isWhitelisted;
+        emit WhitelistUpdated(_account, _isWhitelisted);
+    }
+
+    // Allocates gas reimbursement credits to a whitelisted account
+    function claimGasPolicy(address _account, uint256 _gasCreditWei) external onlyWhitelisted {
+        require(_account != address(0), "Invalid address");
+        gasCredits[_account] += _gasCreditWei;
+        emit GasPolicyClaimed(_account, _gasCreditWei, block.timestamp);
+    }
+
+    // Withdraws available gas reimbursement in ETH (Wei)
+    function withdrawGasReimbursement(address payable _recipient) external onlyWhitelisted {
+        uint256 amount = gasCredits[_recipient];
+        require(amount > 0, "No gas reimbursement available");
+        require(address(this).balance >= amount, "Insufficient contract ETH balance");
+
+        gasCredits[_recipient] = 0;
+        (bool success, ) = _recipient.call{value: amount}("");
+        require(success, "ETH transfer failed");
+
+        emit GasReimbursementWithdrawn(_recipient, amount, block.timestamp);
+    }
+}
