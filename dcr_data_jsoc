@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+async function init() {
+  const response = await fetch('./dcr_data.json');
+  const dcrData = await response.json();
+
+  // 1. Scene, Camera & Renderer Setup
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(dcrData.scene_3d.background);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.8, 6.5);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  // 2. Bloom Post-Processing for Neon Glow
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(
+    new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      dcrData.scene_3d.glow_font.bloom_strength,
+      0.4,
+      0.1
+    )
+  );
+
+  // 3. Glowing 3D Header Text
+  const fontLoader = new FontLoader();
+  fontLoader.load(
+    'https://unpkg.com',
+    (font) => {
+      const geometry = new TextGeometry(dcrData.scene_3d.glow_font.text, {
+        font,
+        size: 0.55,
+        height: 0.15,
+        curveSegments: 10,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.015
+      });
+      geometry.center();
+
+      const [r, g, b] = dcrData.scene_3d.glow_font.rgb_hdr;
+      const textMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
+      const textMesh = new THREE.Mesh(geometry, textMaterial);
+      textMesh.position.set(0, 2.2, 0);
+      scene.add(textMesh);
+    }
+  );
+
+  // 4. Clickable 3D Link Nodes from dcr_data.json
+  const clickableMeshes = [];
+  dcrData.scene_3d.nodes.forEach((node) => {
+    const mesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 1),
+      new THREE.MeshBasicMaterial({ color: node.color })
+    );
+    mesh.position.set(node.position.x, node.position.y, node.position.z);
+    mesh.userData = { label: node.label, url: node.source_url };
+    scene.add(mesh);
+    clickableMeshes.push(mesh);
+  });
+
+  scene.add(new THREE.GridHelper(16, 16, 0x00ffff, 0x111133));
+
+  // 5. Raycaster for Hover & Drag-Safe Click Navigation
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const hud = document.getElementById('hud');
+  let hoveredMesh = null;
+  let pointerDownPos = { x: 0, y: 0 };
+
+  function updatePointer(event) {
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  }
+
+  window.addEventListener('pointerdown', (event) => {
+    pointerDownPos = { x: event.clientX, y: event.clientY };
+  });
+
+  window.addEventListener('pointermove', (event) => {
+    updatePointer(event);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickableMeshes);
+
+    if (hits.length > 0) {
+      const target = hits[0].object;
+      if (hoveredMesh !== target) {
+        if (hoveredMesh) hoveredMesh.scale.set(1, 1, 1);
+        hoveredMesh = target;
+        hoveredMesh.scale.set(1.25, 1.25, 1.25);
+      }
+      document.body.style.cursor = 'pointer';
+      hud.textContent = `${target.userData.label} → ${target.userData.url} (Click to open)`;
+    } else {
+      if (hoveredMesh) hoveredMesh.scale.set(1, 1, 1);
+      hoveredMesh = null;
+      document.body.style.cursor = 'default';
+      hud.textContent = 'Hover over a glowing node to inspect • Click to open URL';
+    }
+  });
+
+  window.addEventListener('pointerup', (event) => {
+    const moveDist = Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y);
+    if (moveDist > 5) return; // Ignore camera orbit drags
+
+    updatePointer(event);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickableMeshes);
+    if (hits.length > 0) {
+      window.open(hits[0].object.userData.url, '_blank', 'noopener,noreferrer');
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // 6. Animation Loop
+  function animate() {
+    requestAnimationFrame(animate);
+    clickableMeshes.forEach((mesh, idx) => {
+      mesh.rotation.y += 0.015;
+      mesh.position.y += Math.sin(performance.now() * 0.002 + idx) * 0.0015;
+    });
+    controls.update();
+    composer.render();
+  }
+
+  animate();
+}
+
+init().catch(console.error);
