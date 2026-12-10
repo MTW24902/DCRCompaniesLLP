@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DCR Companies LLP — Clickable 3D Nodes</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #050510;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #hud {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      color: #00ffff;
+      background: rgba(5, 5, 16, 0.85);
+      border: 1px solid rgba(0, 255, 255, 0.3);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">Hover over a glowing node to inspect • Click to open URL</div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DCR Companies LLP — Clickable 3D Nodes</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #050510; font-family: sans-serif; }
+    #hud {
+      position: fixed; bottom: 16px; left: 16px; color: #00ffff;
+      background: rgba(5, 5, 16, 0.85); border: 1px solid #00ffff44;
+      padding: 10px 14px; border-radius: 6px; font-size: 13px; pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">Hover over a glowing node to inspect • Click to open URL</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+    import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // Inline fallback matching dcr_data.json (replace with fetch('./dcr_data.json') on server)
+    const dcrData = {
+      scene_3d: {
+        background: "#050510",
+        glow_font: { text: "DCR COMPANIES LLP", rgb_hdr: [0.2, 2.5, 3.0], bloom_strength: 1.6 },
+        nodes: [
+          {
+            id: "node_playcode",
+            label: "PlayCode Sandbox",
+            source_url: "https://playcode.site",
+            position: { x: -2.5, y: 0.4, z: 0.0 },
+            color: "#00ffff"
+          },
+          {
+            id: "node_wordpress",
+            label: "WordPress Hub",
+            source_url: "https://wordpress.com",
+            position: { x: 0.0, y: 0.9, z: -1.0 },
+            color: "#ff00ff"
+          },
+          {
+            id: "node_blogspot",
+            label: "Blogspot Archive",
+            source_url: "https://blogspot.com",
+            position: { x: 2.5, y: 0.4, z: 0.0 },
+            color: "#00ff88"
+          }
+        ]
+      }
+    };
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(dcrData.scene_3d.background);
+
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 1.8, 6.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // Bloom Post-Processing
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(
+      new THREE.Vector2(innerWidth, innerHeight),
+      dcrData.scene_3d.glow_font.bloom_strength, 0.4, 0.1
+    ));
+
+    // Glowing 3D Header Font
+    const loader = new FontLoader();
+    loader.load('https://unpkg.com', (font) => {
+      const geo = new TextGeometry(dcrData.scene_3d.glow_font.text, {
+        font, size: 0.55, height: 0.15, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015
+      });
+      geo.center();
+      const [r, g, b] = dcrData.scene_3d.glow_font.rgb_hdr;
+      const textMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }));
+      textMesh.position.set(0, 2.2, 0);
+      scene.add(textMesh);
+    });
+
+    // Build Clickable 3D Link Nodes
+    const clickableMeshes = [];
+    dcrData.scene_3d.nodes.forEach((node) => {
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42, 1),
+        new THREE.MeshBasicMaterial({ color: node.color, wireframe: false })
+      );
+      mesh.position.set(node.position.x, node.position.y, node.position.z);
+      mesh.userData = { label: node.label, url: node.source_url, baseColor: node.color };
+      scene.add(mesh);
+      clickableMeshes.push(mesh);
+    });
+
+    scene.add(new THREE.GridHelper(16, 16, 0x00ffff, 0x111133));
+
+    // Raycaster for Hover & Click Interactions
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const hud = document.getElementById('hud');
+    let hoveredMesh = null;
+
+    function updatePointer(event) {
+      pointer.x = (event.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+    }
+
+    window.addEventListener('pointermove', (event) => {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+
+      if (hits.length > 0) {
+        const target = hits[0].object;
+        if (hoveredMesh !== target) {
+          if (hoveredMesh) hoveredMesh.scale.set(1, 1, 1);
+          hoveredMesh = target;
+          hoveredMesh.scale.set(1.25, 1.25, 1.25);
+        }
+        document.body.style.cursor = 'pointer';
+        hud.textContent = `${target.userData.label} → ${target.userData.url} (Click to open)`;
+      } else {
+        if (hoveredMesh) hoveredMesh.scale.set(1, 1, 1);
+        hoveredMesh = null;
+        document.body.style.cursor = 'default';
+        hud.textContent = 'Hover over a glowing node to inspect • Click to open URL';
+      }
+    });
+
+    window.addEventListener('click', (event) => {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes);
+      if (hits.length > 0) {
+        window.open(hits[0].object.userData.url, '_blank', 'noopener,noreferrer');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      composer.setSize(innerWidth, innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      clickableMeshes.forEach((m, idx) => {
+        m.rotation.y += 0.015;
+        m.position.y += Math.sin(performance.now() * 0.002 + idx) * 0.0015;
+      });
+      controls.update();
+      composer.render();
+    }
+    animate();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>3D Glow Font - Three.js</title>
+  <style>body { margin: 0; overflow: hidden; background: #050510; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+</head>
+<body>
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+  import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.5, 7);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  // Bloom Post-Processing for Glow Effect
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    1.6,  // strength
+    0.4,  // radius
+    0.1   // threshold
+  );
+  composer.addPass(bloomPass);
+
+  // Load 3D Font & Create Emissive Glowing Text
+  const loader = new FontLoader();
+  loader.load('https://unpkg.com', (font) => {
+    const geometry = new TextGeometry('DCR 3D', {
+      font: font,
+      size: 1.2,
+      height: 0.3,
+      curveSegments: 12,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.02
+    });
+    geometry.center();
+
+    // HDR color multiplier (> 1.0) triggers UnrealBloomPass glow
+    const glowMaterial = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.2, 2.5, 3.0) // Bright cyan glow
+    });
+
+    const textMesh = new THREE.Mesh(geometry, glowMaterial);
+    scene.add(textMesh);
+  });
+
+  // Reference Grid
+  scene.add(new THREE.GridHelper(20, 20, 0x00ffff, 0x111133));
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    composer.render();
+  }
+  animate();
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://aframe.io"></script>
+</head>
+<body>
+  <a-scene>
+    <a-box position="-1 0.5 -3" rotation="0 45 0" color="#4CC3D9"></a-box>
+    <a-sky color="#ECECEC"></a-sky>
+  </a-scene>
+</body>
+</html>
+
