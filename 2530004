@@ -1,0 +1,6 @@
+# Using GitHub CLI
+gh repo clone MTW24902/DCRCompaniesLLP
+
+# Or using standard Git
+git clone https://github.com
+cd DCRCompaniesLLP
