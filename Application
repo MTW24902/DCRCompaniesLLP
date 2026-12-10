@@ -1,0 +1,2 @@
+npx wrangler secret put GITHUB_TOKEN
+npx wrangler deploy
