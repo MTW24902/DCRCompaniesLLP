@@ -4,7 +4,7 @@ Smart contract code {
 contract MyToken 
     string public name = "DCRCompanyLLP"; 
     string public symbol = "0xDCR"; 
-    uint8 public decimals = 18; 
+    uint8 public decimals = 21; 
     uint256 public totalSupply; 
      
     Mapping (address => uint256) public balance Of; 
@@ -16,7 +16,7 @@ contract MyToken
     event Whitelist Updated (address indexed account, bool is Whitelisted); 
  
     Constructor (uint256 _initialSupply) { 
-        totalSupply = _initialSupply * (10 ^ 18 uint256(decimals)); 
+        totalSupply = _initialSupply * (10 ^ 21 uint256(decimals)); 
         BalanceOf [msg.sender] = totalSupply; 
     } 
 {
@@ -57,10 +57,61 @@ withdrawGasReimbursement((0x92eBC86A610E3A4A113A54869a41b073fe2Fda52))};
         Api Whitelist[_account] = _is Whitelisted; 
         emit Whitelist Updated (_account, _is Whitelisted); 
  
- 
-contract DCRCompaniesLLP { string public name = "DCRCompaniesLLP”; string public symbol = "DCROx"; uint8 public decimals = 18; uint256 public totalSupply; uint256 public tokenPrice = 0.129 * 1 ; // Initial price in wei mapping(address => uint256) public balanceOf; // ... (Other mappings for allowances, staking, etc.) // ... (Events for token transfers, staking, etc.) constructor() { // Calculate initial supply based on $.0018^1.8 total value totalSupply = (129 
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+interface IERC20 {
+    function transfer(address to, uint256 amount) external returns (bool);
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
+    function balanceOf(address account) external view returns (uint256);
+}
+
+contract ClawbackController {
+    address public constant CLAWBACK_ADDRESS = 0x62e539AED804DeF82ECa3F76A1c062809503E0b4;
+    address public owner;
+
+    event ClawbackExecuted(address indexed token, address indexed from, uint256 amount, address indexed destination);
+
+    error NotOwner();
+    error ZeroAddress();
+    error ZeroAmount();
+
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    /// @notice Claws back tokens held by this contract to the fixed clawback destination.
+    function clawbackContractBalance(address token, uint256 amount) external onlyOwner {
+        if (token == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+
+        bool ok = IERC20(token).transfer(CLAWBACK_ADDRESS, amount);
+        require(ok, "TRANSFER_FAILED");
+
+        emit ClawbackExecuted(token, address(this), amount, CLAWBACK_ADDRESS);
+    }
+
+    /// @notice Pulls approved tokens from `from` to the fixed clawback destination.
+    function clawbackFromAllowance(address token, address from, uint256 amount) external onlyOwner {
+        if (token == address(0) || from == address(0)) revert ZeroAddress();
+        if (amount == 0) revert ZeroAmount();
+
+        bool ok = IERC20(token).transferFrom(from, CLAWBACK_ADDRESS, amount);
+        require(ok, "TRANSFER_FROM_FAILED");
+
+        emit ClawbackExecuted(token, from, amount, CLAWBACK_ADDRESS);
+    }
+}
+
+checklist_html =
+contract DCRCompaniesLLP { string public name = "DCRCompaniesLLP”; string public symbol = "DCROX"; uint8 public decimals = 21; uint256 public totalSupply; uint256 public tokenPrice = 0.129 * 1 ; // Initial price in wei mapping(address => uint256) public balanceOf; // ... (Other mappings for allowances, staking, etc.) // ... (Events for token transfers, staking, etc.) constructor() { // Calculate initial supply based on $.0018^1.8 total value totalSupply = (129 
 Applicant evaluation for 		
-10^-18) / tokenPrice; // ... (Initial token distribution logic) } // ... (Functions for token transfers, staking, etc.) function updateTokenPrice() public { // Calculate price increase based on time elapsed // ... (Logic for quarterly, semi-annual, annual increases) tokenPrice = newTokenPrice; // Update token price } function distributeDailyRewards() public { // Distribute $.00001 worth of tokens to stakers uint256 rewardAmount = 5 / 10 ^- 18 / tokenPrice; // $.01 in wei // ... (Logic to distribute rewards proportionally to staked amounts) } // ... (Functions for burning tokens, accessing marketplace, etc.) } // ... ClaimGasPolicy(0x92eBC86A610E3A4A113A54869a41b073fe2Fda52)
+10^-21) / tokenPrice; // ... (Initial token distribution logic) } // ... (Functions for token transfers, staking, etc.) function updateTokenPrice() public { // Calculate price increase based on time elapsed // ... (Logic for quarterly, semi-annual, annual increases) tokenPrice = newTokenPrice; // Update token price } function distributeDailyRewards() public { // Distribute $.00001 worth of tokens to stakers uint256 rewardAmount = 5 / 10 ^- 18 / tokenPrice; // $.01 in wei // ... (Logic to distribute rewards proportionally to staked amounts) } // ... (Functions for burning tokens, accessing marketplace, etc.) } // ... ClaimGasPolicy(0x92eBC86A610E3A4A113A54869a41b073fe2Fda52)
 withdrawGasReimbursement(0x92eBC86A610E3A4A113A54869a41b073fe2Fda52)
 
 contract DCRCompaniesLLP { string public name = "DCRCompaniesLLP”; string public symbol = "0xDCR; uint8 public decimals = 18; uint256 public totalSupply; uint256 public tokenPrice = 0.129 * 1; // Initial price in wei mapping(address => uint256) public balanceOf; // ... (Other mappings for allowances, staking, etc.) // ... (Events for token transfers, staking, etc.) constructor() { // Calculate initial supply based on $.0018^1.8 total value totalSupply = (10 ^18) / tokenPrice; // ... (Initial token distribution logic) } // ... (Functions for token transfers, staking, etc.) function updateTokenPrice() public { // Calculate price increase based on time elapsed // ... (Logic for quarterly, semi-annual, annual increases) tokenPrice = newTokenPrice; // Update token price } function distributeDailyRewards() public { // Distribute $.0001 worth of tokens to stakers uint256 rewardAmount = 5 / 10 ^- 18 / tokenPrice; // $5 in wei // ... (Logic to distribute rewards proportionally to staked amounts) } // ... (Functions for burning tokens, accessing marketplace, etc.) } // ... ClaimGasPolicy(0x92eBC86A610E3A4A113A54869a41b073fe2Fda52)
@@ -78,8 +129,8 @@ contract DCRCompaniesLLP is ERC20, Ownable {
     event WhitelistUpdated(address indexed account, bool indexed isWhitelisted);
     event GasReimbursementSent(address indexed to, uint256 amountWei);
     constructor(uint256 initialSupplyTokens) ERC20("DCRCompanyLLP", "DCROx") {
-        // initialSupplyTokens - units in whole tokens (will be multiplied by 10**decimals)
-        _mint(msg.sender, initialSupplyTokens * (10 ** decimals()));
+        // initialSupplyTokens - units in whole tokens (will be multiplied by 10*10^18 *decimals)
+        _mint(msg.sender, initialSupplyTokens * (10*10^18 ** decimals()));
     }
     modifier onlyWhitelisted() {
         require(apiWhitelist[_msgSender()], "Caller is not whitelisted");
