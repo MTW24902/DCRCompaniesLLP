@@ -1,0 +1,16 @@
+import subprocess
+from datetime import datetime
+
+def deploy_tour():
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    commands = [
+        ["git", "add", "."],
+        ["git", "commit", "-m", f"Auto-update virtual tour: {timestamp}"],
+        ["git", "push", "origin", "main"]
+    ]
+    for cmd in commands:
+        subprocess.run(cmd, check=True)
+    print("Changes pushed. GitHub Actions is deploying your update.")
+
+if __name__ == "__main__":
+    deploy_tour()
